@@ -1,4 +1,4 @@
-# Your existing rules...
+# General ignore rules
 *.log
 .DS_Store
 .env
@@ -26,6 +26,6 @@ npm-debug.log
 Thumbs.db
 yarn-error.log
 
-# Exception for profile photos directory and its .gitkeep file
-!storage/app/public/profile-photos/
-!storage/app/public/profile-photos/.gitkeep
+# Explicitly include profile-photos directory and all its contents
+!storage/app/public/profile-photos
+!storage/app/public/profile-photos/*
