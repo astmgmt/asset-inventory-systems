@@ -8,6 +8,7 @@ use Livewire\Attributes\Layout;
 use App\Models\UserHistory;
 use App\Models\AssetBorrowTransaction;
 use App\Models\User;
+use App\Models\AssetReturnItem;
 use App\Services\SendEmail;
 use Illuminate\Support\Facades\Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -25,18 +26,18 @@ class UserHistoryTransactions extends Component
     public $showDeleteModal = false;
     public $successMessage = '';
     public $errorMessage = '';
-    public $historyToDelete = null; 
+    public $historyToDelete = null;
 
     public function render()
-    {        
+    {
         $query = UserHistory::where('user_id', Auth::id())
             ->orderBy('action_date', 'desc');
 
         if ($this->search) {
             $query->where(function ($q) {
                 $q->where('borrow_code', 'like', '%'.$this->search.'%')
-                ->orWhere('return_code', 'like', '%'.$this->search.'%')
-                ->orWhere('status', 'like', '%'.$this->search.'%');
+                  ->orWhere('return_code', 'like', '%'.$this->search.'%')
+                  ->orWhere('status', 'like', '%'.$this->search.'%');
             });
         }
 
@@ -47,7 +48,11 @@ class UserHistoryTransactions extends Component
 
     public function showDetails($historyId)
     {
-        $history = UserHistory::findOrFail($historyId);
+        $history = UserHistory::with([
+            'borrowTransaction.borrowItems.returnItems' => function ($query) {
+                $query->select('id', 'borrow_item_id', 'remarks', 'approval_status');
+            }
+        ])->findOrFail($historyId);
 
         if (is_null($history->borrow_data)) {
             $reference = UserHistory::where('borrow_code', $history->borrow_code)
@@ -60,14 +65,14 @@ class UserHistoryTransactions extends Component
             }
         }
 
-        $this->selectedHistory = UserHistory::findOrFail($historyId)->fresh();
+        $this->selectedHistory = $history->fresh();
         $this->showDetailsModal = true;
     }
 
     public function confirmDelete($historyId)
     {
         $this->selectedHistory = UserHistory::findOrFail($historyId);
-        $this->historyToDelete = $historyId; 
+        $this->historyToDelete = $historyId;
         $this->showDeleteModal = true;
     }
 
@@ -82,7 +87,7 @@ class UserHistoryTransactions extends Component
             
             if ($deleted) {
                 $this->successMessage = "History record deleted successfully!";
-                $this->resetPage(); 
+                $this->resetPage();
             } else {
                 $this->errorMessage = "Failed to delete history record.";
             }
@@ -111,7 +116,11 @@ class UserHistoryTransactions extends Component
     
     public function generateHistoryPdf($historyId)
     {
-        $history = UserHistory::findOrFail($historyId);
+        $history = UserHistory::with([
+            'borrowTransaction.borrowItems.returnItems' => function ($query) {
+                $query->select('id', 'borrow_item_id', 'remarks', 'approval_status');
+            }
+        ])->findOrFail($historyId);
         $user = Auth::user();
 
         if ($history->status === 'Borrow Denied') {
@@ -156,6 +165,22 @@ class UserHistoryTransactions extends Component
                 ->format('M d, Y H:i');
         }
         
+        $returnItems = collect($history->return_data['return_items'] ?? [])->map(function ($item) use ($history) {
+            $borrowItem = $item['borrow_item'] ?? [];
+            $asset = $borrowItem['asset'] ?? [];
+            $returnItem = AssetReturnItem::where('borrow_item_id', $borrowItem['id'] ?? null)
+                ->where('approval_status', $item['status'] ?? null)
+                ->first();
+            
+            return [
+                'borrow_item' => $borrowItem,
+                'asset' => $asset,
+                'status' => $item['status'] ?? 'N/A',
+                'created_at' => $item['created_at'] ?? null,
+                'remarks' => $returnItem->remarks ?? ($item['remarks'] ?? 'N/A'),
+            ];
+        })->toArray();
+
         $transactionData = [
             'borrow_code' => $history->borrow_code,
             'return_code' => $history->return_code,
@@ -174,7 +199,7 @@ class UserHistoryTransactions extends Component
             'remarks' => $borrowApprovalRecord->borrow_data['remarks'] ?? null,
             'return_remarks' => $history->return_data['remarks_from_admin'] ?? null,
             'borrowItems' => $borrowApprovalRecord ? ($borrowApprovalRecord->borrow_data['borrow_items'] ?? []) : [],
-            'returnItems' => $history->return_data['return_items'] ?? [],
+            'returnItems' => $returnItems,
         ];
 
         $pdf = Pdf::loadView('pdf.history-details', [

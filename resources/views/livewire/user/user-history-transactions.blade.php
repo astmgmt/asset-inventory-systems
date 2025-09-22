@@ -52,7 +52,6 @@
             </thead>
             <tbody>
                 @forelse($history as $record)
-
                     @php
                         if (Str::startsWith($record->return_code ?? '', 'HIDDEN')) {
                             $record->return_code = 'N/A';
@@ -84,24 +83,21 @@
                                 {{ $record->status }}
                             </span>
                         </td>
-
                         <td data-label="Remarks" class="text-center">
                             <div class="remarks-container">
                                 @php
                                     $remarks = 'N/A';
-                                                                                                                    
                                     if ($record->status === 'Borrow Approved') {
                                         $remarks = $record->borrow_data['remarks_from_admin'] ?? "For Return";
                                     } 
                                     elseif ($record->status === 'Return Approved') {
                                         $remarks = $record->return_data['remarks_from_admin'] ?? "Successful Return";
                                     }
-                                    
                                     elseif ($record->status === 'Borrow Denied') {
                                         $remarks = $record->borrow_data['remarks'] ?? $record->remarks ?? 'N/A';
                                     }
                                     elseif ($record->status === 'Return Denied') {
-                                        $remarks = $record->return_data['remarks'] ?? $record->remarks ?? 'N/A';
+                                        $remarks = $record->return_data['remarks_from_admin'] ?? 'N/A';
                                     }
                                 @endphp
                                 <div class="truncated-remarks" title="{{ $remarks }}">
@@ -109,7 +105,6 @@
                                 </div>
                             </div>
                         </td>                                               
-
                         <td data-label="Date" class="text-center">
                             {{ $record->action_date->format('M d, Y') }}
                         </td>
@@ -124,7 +119,6 @@
                                 >
                                     <i class="fas fa-eye text-sm" aria-hidden="true"></i>
                                 </button>
-
                                 @if($this->canPrint($record->status) && $record->status !== 'Return Denied')
                                     <!-- Print Button (active) -->
                                     <button 
@@ -146,7 +140,6 @@
                                         <i class="fas fa-print text-sm" aria-hidden="true"></i>
                                     </button>
                                 @endif
-
                                 <!-- Delete Button -->
                                 <button 
                                     wire:click="confirmDelete({{ $record->id }})"
@@ -166,13 +159,11 @@
                 @endforelse
             </tbody>
         </table>
-        
         <!-- Pagination -->
         <div class="mt-4 pagination-container">
             {{ $history->links() }}
         </div>
     </div>
-
     <!-- Details Modal -->
     @if($showDetailsModal && $selectedHistory)
         <div class="modal-backdrop" x-data="{ show: @entangle('showDetailsModal') }" x-show="show">
@@ -183,30 +174,25 @@
                         <button wire:click="$set('showDetailsModal', false)" class="modal-close">&times;</button>
                     </div>
                 </div>
-
                 <div class="modal-body">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         @php
                             $borrowItems = $selectedHistory->borrow_data['borrow_items'] ?? [];
                             $returnItems = $selectedHistory->return_data['return_items'] ?? [];
-
                             $borrowAssetCodes = collect($borrowItems)
                                 ->map(fn ($item) => strtoupper(trim($item['asset']['asset_code'] ?? '')))
                                 ->filter()
                                 ->unique()
                                 ->values()
                                 ->all();
-
                             $returnAssetCodes = collect($returnItems)
                                 ->map(fn ($item) => strtoupper(trim($item['borrow_item']['asset']['asset_code'] ?? '')))
                                 ->filter()
                                 ->unique()
                                 ->values()
                                 ->all();
-
                             $matchedAssetCodes = array_intersect($borrowAssetCodes, $returnAssetCodes);
                         @endphp
-
                         <!-- Borrow Details -->
                         <div class="borrow-details">
                             <h3 class="text-lg font-semibold mb-3">Borrow Details</h3>
@@ -254,7 +240,6 @@
                                 </div>
                             @endif
                         </div>
-
                         <!-- Return Details -->
                         <div class="return-details">
                             <h3 class="text-lg font-semibold mb-3">Return Details</h3>
@@ -268,7 +253,7 @@
                                                 <th class="text-center">Model</th>
                                                 <th class="text-center">Qty</th>
                                                 <th class="text-center">Date</th>
-                                                {{-- <th class="text-center">Status</th> --}}
+                                                <th class="text-center">Remarks</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -278,6 +263,10 @@
                                                     $asset = $borrowItem['asset'] ?? [];
                                                     $code = strtoupper(trim($asset['asset_code'] ?? ''));
                                                     $isMatched = in_array($code, $matchedAssetCodes);
+                                                    $returnItem = \App\Models\AssetReturnItem::where('borrow_item_id', $borrowItem['id'] ?? null)
+                                                        ->where('approval_status', $item['status'] ?? null)
+                                                        ->first();
+                                                    $remarks = $returnItem->remarks ?? ($item['remarks'] ?? 'N/A');
                                                 @endphp
                                                 <tr class="{{ $isMatched ? 'text-match font-semibold' : '' }}">
                                                     <td>{{ $code ?: 'N/A' }}</td>
@@ -291,11 +280,11 @@
                                                             N/A
                                                         @endif
                                                     </td>
-                                                    {{-- <td>
-                                                        <span class="status-badge {{ strtolower($item['status'] ?? '') }}">
-                                                            {{ $item['status'] ?? 'N/A' }}
-                                                        </span>
-                                                    </td> --}}
+                                                    <td>
+                                                        <div class="remarks-container" title="{{ $remarks }}">
+                                                            {{ \Illuminate\Support\Str::limit($remarks, 25) }}
+                                                        </div>
+                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -310,7 +299,6 @@
                         </div>
                     </div>
                 </div>
-
                 <div class="modal-footer">
                     <button wire:click="$set('showDetailsModal', false)" class="btn btn-secondary">
                         Close
@@ -319,7 +307,6 @@
             </div>
         </div>
     @endif
-
     <!-- Delete Confirmation Modal -->
     <div class="modal-backdrop" style="z-index: 1000;" x-data="{ show: @entangle('showDeleteModal') }" x-show="show">
         <div class="modal modal-delete" x-on:click.away="$wire.showDeleteModal = false">
@@ -327,7 +314,6 @@
                 <h2 class="modal-title">Confirm Deletion</h2>
                 <button wire:click="$set('showDeleteModal', false)" class="modal-close">&times;</button>
             </div>
-            
             <div class="modal-body">
                 <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4">    
                     <div class="flex">
@@ -351,7 +337,6 @@
                     </div>
                 </div>
             </div>
-            
             <div class="modal-footer flex justify-center space-x-4 mt-4">
                 <button 
                     wire:click="$set('showDeleteModal', false)" 
@@ -359,7 +344,6 @@
                 >
                     Cancel
                 </button>
-
                 <button 
                     wire:click="deleteHistory" 
                     wire:loading.attr="disabled" wire:target="deleteHistory"
@@ -377,19 +361,16 @@
             </div>
         </div>
     </div>
-
     <style>
         .details-table {
             width: 100%;
             font-size: 11px;
         }
-
         .details-table th, .details-table td {
             padding: 6px 8px;
             border: 1px solid #e2e8f0;
             text-align: center;
         }
-
         .dark .details-table {
             background-color: #fcfdfd;
             color: #cbd5e0;
@@ -403,29 +384,23 @@
             overflow-y: auto;
         }
         .text-match {
-            color: #28a745 !important; /
+            color: #28a745 !important;
             font-weight: 600;
             background-color: #e6f4ea !important;
         }
-
         .remarks-container {
             max-width: 200px;
             margin: 0 auto;
-        }
-        
-        .truncated-remarks {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             cursor: pointer;
         }
-        
         @media (max-width: 768px) {
             .remarks-container {
                 max-width: 150px;
             }
         }
-       
         .status-badge {
             @apply px-2 py-1 rounded-full text-xs font-medium;
         }
