@@ -28,6 +28,7 @@ class AccountController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
             'contact_number' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:255'],
+            'campus' => ['nullable', 'string', 'max:255'],
             'profile_photo' => ['nullable', 'image', 'max:2048'],
             'role_id' => ['required', 'exists:roles,id'],
             'status' => ['required', 'in:Approved,Pending,Blocked'],
@@ -41,6 +42,7 @@ class AccountController extends Controller
                 'password' => Hash::make($validated['password']),
                 'contact_number' => $validated['contact_number'],
                 'address' => $validated['address'],
+                'campus' => $validated['campus'],
                 'role_id' => $validated['role_id'],
                 'status' => $validated['status'],
             ]);

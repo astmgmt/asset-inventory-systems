@@ -62,6 +62,11 @@
             </div>
 
             <div>
+                <x-label for="campus" value="Campus" />
+                <x-input id="campus" name="campus" type="text" value="{{ old('campus') }}" class="mt-1 w-full" />
+            </div>
+
+            <div>
                 <x-label for="role_id" value="Account Role" />
                 <select id="role_id" name="role_id" required
                     class="mt-1 w-full">

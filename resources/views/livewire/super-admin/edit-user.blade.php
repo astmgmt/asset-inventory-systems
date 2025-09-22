@@ -221,6 +221,23 @@
                     </div>
 
 
+                    <!-- Campus -->
+                    <div>
+                        <label for="campus" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Campus
+                        </label>
+                        <input 
+                            id="campus" 
+                            type="text" 
+                            wire:model="campus"
+                            class="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                        >
+                        @error('campus') 
+                            <span class="text-sm text-red-600 dark:text-red-400">{{ $message }}</span> 
+                        @enderror
+                    </div>
+
+
                 </div>
                 
                 <div class="pt-6 flex flex-col sm:flex-row justify-end gap-4">

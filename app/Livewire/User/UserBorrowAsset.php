@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Livewire\User;
 
 use Livewire\Component;
@@ -26,14 +25,83 @@ class UserBorrowAsset extends Component
     public $successMessage = '';
     public $errorMessage = '';
     public $remarks = '';
-    public $isProcessing = false; 
+    public $isProcessing = false;
+
+    // Purpose search properties
+    public $purposeSearch = [];
+    public $showPurposeDropdown = [];
+    public $purposeSuggestions = [];
+
+    // Available purposes
+    protected $availablePurposes = [
+        'Official Business Use',
+        'Training / Seminar',
+        'Project Deployment',
+        'Temporary Replacement',
+        'Testing / Configuration',
+        'Events / Activities',
+        'Remote Work / Field Assignment',
+        'Maintenance / Troubleshooting'
+    ];
 
     public function updatedShowCartModal($value)
     {
         if ($value) {
             $this->selectedForBorrow = array_keys($this->selectedAssets);
             $this->errorMessage = '';
+
+            // Initialize purpose arrays for each asset
+            foreach ($this->selectedAssets as $assetId => $asset) {
+                $this->purposeSearch[$assetId] = $asset['purpose'] ?? '';
+                $this->showPurposeDropdown[$assetId] = false;
+                $this->purposeSuggestions[$assetId] = $this->availablePurposes;
+            }
         }
+    }
+
+    // Updated method to handle purpose search for a specific asset
+    public function updatePurposeSearch($assetId)
+    {
+        $searchTerm = trim($this->purposeSearch[$assetId] ?? '');
+
+        if (empty($searchTerm)) {
+            $this->purposeSuggestions[$assetId] = $this->availablePurposes;
+        } else {
+            $this->purposeSuggestions[$assetId] = array_filter(
+                $this->availablePurposes,
+                fn($purpose) => stripos($purpose, $searchTerm) !== false
+            );
+        }
+
+        // Show dropdown if there are suggestions or the search term is not empty
+        $this->showPurposeDropdown[$assetId] = !empty($searchTerm) || count($this->purposeSuggestions[$assetId]) > 0;
+    }
+
+    // Method to select an existing purpose
+    public function selectPurpose($assetId, $purpose)
+    {
+        $this->purposeSearch[$assetId] = $purpose;
+        $this->selectedAssets[$assetId]['purpose'] = $purpose;
+        $this->showPurposeDropdown[$assetId] = false;
+    }
+
+    public function closePurposeDropdown($assetId)
+    {
+        $this->showPurposeDropdown[$assetId] = false;
+    }
+
+    // New method to add a custom purpose
+    public function addNewPurpose($assetId, $newPurpose)
+    {
+        $newPurpose = trim($newPurpose);
+
+        if (!empty($newPurpose) && !in_array($newPurpose, $this->availablePurposes)) {
+            // Add the new purpose to the available purposes list
+            $this->availablePurposes[] = $newPurpose;
+        }
+
+        // Select the new or existing purpose
+        $this->selectPurpose($assetId, $newPurpose);
     }
 
     #[Layout('components.layouts.app')]
@@ -49,12 +117,12 @@ class UserBorrowAsset extends Component
             ->when($this->search, function ($query) {
                 $query->where(function($q) {
                     $q->where('assets.name', 'like', '%'.$this->search.'%')
-                    ->orWhere('assets.asset_code', 'like', '%'.$this->search.'%')
-                    ->orWhere('asset_conditions.condition_name', 'like', '%'.$this->search.'%');
+                      ->orWhere('assets.asset_code', 'like', '%'.$this->search.'%')
+                      ->orWhere('asset_conditions.condition_name', 'like', '%'.$this->search.'%');
                 });
             })
             ->select(
-                'assets.*', 
+                'assets.*',
                 'asset_conditions.condition_name',
                 'asset_categories.category_name',
                 DB::raw('(assets.quantity - assets.reserved_quantity) as available_quantity')
@@ -67,10 +135,9 @@ class UserBorrowAsset extends Component
     public function addToCart($assetId)
     {
         $this->errorMessage = '';
-        
-        $asset = Asset::select('assets.*', 
-                    DB::raw('(quantity - reserved_quantity) as available_quantity')
-                )->find($assetId);
+
+        $asset = Asset::select('assets.*', DB::raw('(quantity - reserved_quantity) as available_quantity'))
+            ->find($assetId);
 
         if ($asset->available_quantity < 1) {
             $this->errorMessage = 'This asset is no longer available for borrowing';
@@ -87,9 +154,13 @@ class UserBorrowAsset extends Component
                 'max_quantity' => $asset->available_quantity,
                 'purpose' => ''
             ];
+            // Initialize purpose for this asset
+            $this->purposeSearch[$assetId] = '';
+            $this->showPurposeDropdown[$assetId] = false;
+            $this->purposeSuggestions[$assetId] = $this->availablePurposes;
         } else {
             $currentAvailable = $asset->available_quantity;
-            
+
             if ($this->selectedAssets[$assetId]['quantity'] < $currentAvailable) {
                 $this->selectedAssets[$assetId]['quantity']++;
                 $this->selectedAssets[$assetId]['max_quantity'] = $currentAvailable;
@@ -104,12 +175,10 @@ class UserBorrowAsset extends Component
         $newQuantity = (int)$newQuantity;
         if ($newQuantity < 1 || !isset($this->selectedAssets[$assetId])) return;
 
-        $asset = Asset::select('assets.*', 
-                    DB::raw('(quantity - reserved_quantity) as available_quantity')
-                )->find($assetId);
-                
-        $available = $asset->available_quantity;
+        $asset = Asset::select('assets.*', DB::raw('(quantity - reserved_quantity) as available_quantity'))
+            ->find($assetId);
 
+        $available = $asset->available_quantity;
         if ($newQuantity > $available) {
             $this->addError('quantity_'.$assetId, 'Insufficient available quantity');
             $newQuantity = $available;
@@ -123,6 +192,9 @@ class UserBorrowAsset extends Component
     {
         if (isset($this->selectedAssets[$assetId])) {
             unset($this->selectedAssets[$assetId]);
+            unset($this->purposeSearch[$assetId]);
+            unset($this->showPurposeDropdown[$assetId]);
+            unset($this->purposeSuggestions[$assetId]);
             $this->removeFromSelected($assetId);
         }
     }
@@ -139,6 +211,9 @@ class UserBorrowAsset extends Component
     {
         $this->selectedAssets = [];
         $this->selectedForBorrow = [];
+        $this->purposeSearch = [];
+        $this->showPurposeDropdown = [];
+        $this->purposeSuggestions = [];
         $this->remarks = '';
     }
 
@@ -165,10 +240,18 @@ class UserBorrowAsset extends Component
     public function borrow()
     {
         $this->errorMessage = '';
-        
+
         if (empty($this->selectedForBorrow)) {
             $this->errorMessage = 'Select asset first before proceeding!';
             return;
+        }
+
+        // Validate that all selected assets have a purpose
+        foreach ($this->selectedForBorrow as $assetId) {
+            if (empty($this->selectedAssets[$assetId]['purpose'])) {
+                $this->errorMessage = 'Please specify a purpose for all selected assets.';
+                return;
+            }
         }
 
         try {
@@ -188,7 +271,7 @@ class UserBorrowAsset extends Component
                     if (!isset($this->selectedAssets[$assetId])) continue;
 
                     $item = $this->selectedAssets[$assetId];
-                    
+
                     $asset = Asset::with('condition')
                         ->where('id', $assetId)
                         ->lockForUpdate()
@@ -208,7 +291,7 @@ class UserBorrowAsset extends Component
                     }
 
                     $available = $asset->quantity - $asset->reserved_quantity;
-                    
+
                     if ($available < $item['quantity']) {
                         throw new \Exception(
                             "Insufficient available quantity for '{$item['name']}'. " .
@@ -231,9 +314,8 @@ class UserBorrowAsset extends Component
             $this->clearCart();
             $this->successMessage = 'Borrow request submitted successfully!';
             $this->showCartModal = false;
-
         } catch (\Exception $e) {
-            $this->errorMessage = 'Error: '.$e->getMessage();
+            $this->errorMessage = 'Error: ' . $e->getMessage();
         }
     }
 
@@ -241,11 +323,11 @@ class UserBorrowAsset extends Component
     {
         $user = Auth::user();
         $department = Department::find($user->department_id)->name ?? 'N/A';
-        
+
         $requestedAssets = [];
         foreach ($this->selectedForBorrow as $assetId) {
             if (!isset($this->selectedAssets[$assetId])) continue;
-            
+
             $asset = $this->selectedAssets[$assetId];
             $requestedAssets[] = [
                 'name' => $asset['name'],
@@ -254,7 +336,7 @@ class UserBorrowAsset extends Component
                 'purpose' => $asset['purpose'] ?? null,
             ];
         }
-        
+
         $body = EmailTemplates::borrowRequest(
             $transaction->borrow_code,
             $user->name,
@@ -263,45 +345,37 @@ class UserBorrowAsset extends Component
             $this->remarks,
             $requestedAssets
         );
-        
+
         $superAdmins = User::whereHas('role', function($q) {
-                $q->where('name', 'Super Admin');
-            })
-            ->orderBy('id')
-            ->get();
+            $q->where('name', 'Super Admin');
+        })->orderBy('id')->get();
 
         $admins = User::whereHas('role', function($q) {
-                $q->where('name', 'Admin');
-            })
-            ->get();
+            $q->where('name', 'Admin');
+        })->get();
 
-        $to = $superAdmins->isNotEmpty() 
-            ? $superAdmins->first()->email 
+        $to = $superAdmins->isNotEmpty()
+            ? $superAdmins->first()->email
             : config('mail.from.address');
 
         $cc = collect();
-        
+
         if ($superAdmins->count() > 1) {
-            $cc = $cc->merge(
-                $superAdmins->slice(1)->pluck('email')
-            );
+            $cc = $cc->merge($superAdmins->slice(1)->pluck('email'));
         }
-        
-        $cc = $cc->merge(
-            $admins->pluck('email')
-        );
-        
+
+        $cc = $cc->merge($admins->pluck('email'));
         $cc = $cc->unique()->values()->toArray();
 
         $emailService = new SendEmail();
         $emailService->send(
-            $to,                                          
-            "Borrow Request #{$transaction->borrow_code} (Pending Approval)", 
-            $body,                                        
-            $cc,                                         
-            null,                                         
-            null,                                         
-            true                                         
+            $to,
+            "Borrow Request #{$transaction->borrow_code} (Pending Approval)",
+            $body,
+            $cc,
+            null,
+            null,
+            true
         );
     }
 
@@ -311,10 +385,8 @@ class UserBorrowAsset extends Component
         $lastCode = AssetBorrowTransaction::where('borrow_code', 'like', "BR-{$date}-%")
             ->orderBy('borrow_code', 'desc')
             ->first();
-
         $lastNum = $lastCode ? intval(substr($lastCode->borrow_code, -8)) : 0;
         $newNum = str_pad($lastNum + 1, 8, '0', STR_PAD_LEFT);
-
         return "BR-{$date}-{$newNum}";
     }
 }

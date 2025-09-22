@@ -23,6 +23,7 @@ class ViewUser extends Component
             'status' => $this->user->status,
             'contact_number' => $this->user->contact_number ?? 'N/A',
             'address' => $this->user->address ?? 'N/A',
+            'campus' => $this->user->campus ?? 'N/A',
             'created_at' => $this->user->created_at->format('F j, Y, g:i a'),
             'profile_photo' => $this->user->profile_photo_path 
                 ? Storage::url($this->user->profile_photo_path) 

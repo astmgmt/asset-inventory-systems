@@ -24,6 +24,7 @@ class EditUser extends Component
     public $role_id;
     public $contact_number;
     public $address;
+    public $campus;
     public $profile_photo;
     public $temp_profile_photo;
     public $password;
@@ -54,6 +55,7 @@ class EditUser extends Component
         $this->role_id = $this->user->role_id;
         $this->contact_number = $this->user->contact_number;
         $this->address = $this->user->address;
+        $this->campus = $this->user->campus;
         
         $this->originalData = $this->user->toArray();
         
@@ -103,6 +105,7 @@ class EditUser extends Component
             'role_id' => 'required|exists:roles,id',
             'contact_number' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:255',
+            'campus' => 'nullable|string|max:255',
             'profile_photo' => 'nullable|image|max:2048',
             'departmentSearch' => 'nullable|string|max:255',
         ]);
@@ -142,6 +145,7 @@ class EditUser extends Component
             'role_id', 
             'contact_number', 
             'address',
+            'campus',
         ];
         
         foreach ($fields as $field) {
@@ -193,6 +197,7 @@ class EditUser extends Component
                 'role_id' => $this->role_id,
                 'contact_number' => $this->contact_number,
                 'address' => $this->address,
+                'campus' => $this->campus,
                 'profile_photo_path' => $profilePhotoPath,
                 'department_id' => $departmentId,
             ];

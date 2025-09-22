@@ -70,15 +70,8 @@
                     </div>
                 </div>
                 
-                <!-- Address Section -->
-                <div class="bg-white dark:bg-gray-700 rounded-lg shadow p-6">
-                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 border-b pb-3 mb-4">
-                        Address
-                    </h3>
-                    <p class="text-gray-900 dark:text-white">
-                        {{ $userDetails['address'] }}
-                    </p>
-                </div>
+                
+                
             </div>
             
             <div class="space-y-6 flex flex-col h-full">
@@ -101,6 +94,28 @@
                         </div>
                     </div>
                 </div>              
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-6 mt-5">
+            <!-- Address Section -->
+            <div class="bg-white dark:bg-gray-700 rounded-lg shadow p-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 border-b pb-3 mb-4">
+                    Address
+                </h3>
+                <p class="text-gray-900 dark:text-white">
+                    {{ $userDetails['address'] }}
+                </p>
+            </div>
+
+            <!-- Campus Section -->
+            <div class="bg-white dark:bg-gray-700 rounded-lg shadow p-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 border-b pb-3 mb-4">
+                    Campus
+                </h3>
+                <p class="text-gray-900 dark:text-white">
+                    {{ $userDetails['campus'] }}
+                </p>
             </div>
         </div>
     </div>
