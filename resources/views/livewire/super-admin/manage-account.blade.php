@@ -106,7 +106,7 @@
                                 </svg>
                             </div>
                             <div class="ml-3 text-sm text-red-800 leading-tight">                                
-                                Enter your password to permanently delete this account. This action cannot be undone.
+                                Enter your password to permanently delete this account. DO NOT PROCEED UNLESS THERE ARE NO PENDING REQUESTS ASSOCIATED WITH THIS USER. This action cannot be undone.
                             </div>
                         </div>
                     </div>

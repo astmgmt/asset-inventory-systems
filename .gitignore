@@ -1,3 +1,4 @@
+# Your existing rules...
 *.log
 .DS_Store
 .env
@@ -24,3 +25,7 @@ Homestead.yaml
 npm-debug.log
 Thumbs.db
 yarn-error.log
+
+# Exception for profile photos directory and its .gitkeep file
+!storage/app/public/profile-photos/
+!storage/app/public/profile-photos/.gitkeep

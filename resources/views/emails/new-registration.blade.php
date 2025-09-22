@@ -85,7 +85,7 @@
             <div class="notice">
                 <div>
                     <p><strong>Action Required:</strong> Please review this registration in the admin panel.</p>
-                    <a href="{{ url('/admin/users') }}" class="action-link">Review Registrations</a>
+                    <a href="https://assetinventorysystem.online/admin/users" class="action-link">Review Registrations</a>
                 </div>
             </div>
             
