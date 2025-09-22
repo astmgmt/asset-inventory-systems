@@ -227,6 +227,21 @@
                     </p>
 
                     <div class="mt-3 text-left">
+                        <label for="validity-date" class="block text-xs font-medium text-gray-700 mb-1">
+                            Validity Date <span class="text-red-500">(Required)</span>
+                        </label>
+                        <input 
+                            type="date" 
+                            id="validity-date" 
+                            wire:model="validityDate" 
+                            class="w-full px-2 py-1.5 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm leading-tight"
+                        />
+                        @error('validityDate') 
+                            <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
+                        @enderror
+                    </div>
+
+                    <div class="mt-3 text-left">
                         <label for="approve-remarks" class="block text-xs font-medium text-gray-700 mb-1">
                             Remarks <span class="text-gray-400">(Optional)</span>
                         </label>
@@ -291,7 +306,6 @@
                     </div>
                 </div>
 
-                <!-- Main Rejection Content -->
                 <div class="text-center p-3 sm:p-4 bg-white rounded-md border border-gray-200 shadow-sm">
                     <p class="text-sm text-gray-700 mb-2 leading-snug">
                         Borrow Code: 
@@ -315,7 +329,6 @@
                         @enderror
                     </div>
                 </div>
-
 
             </div>
             

@@ -17,7 +17,8 @@ class AssetBorrowTransaction extends Model
         'approved_by_user_id',
         'approved_by_department_id',
         'borrowed_at',
-        'approved_at',        
+        'approved_at',     
+        'validity_date',   
         'status',
         'remarks',
         'return_requested_at',
@@ -27,6 +28,7 @@ class AssetBorrowTransaction extends Model
     protected $casts = [
         'borrowed_at' => 'datetime',
         'approved_at' => 'datetime',
+        'validity_date' => 'date',
         'return_requested_at' => 'datetime',
     ];
 

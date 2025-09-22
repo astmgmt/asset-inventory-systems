@@ -28,6 +28,7 @@ class ApproveBorrowerRequests extends Component
     public $showDenyModal = false;
     public $approveRemarks = '';
     public $denyRemarks = '';
+    public $validityDate = '';
     public $successMessage = '';
     public $errorMessage = '';
 
@@ -74,6 +75,7 @@ class ApproveBorrowerRequests extends Component
     {
         $this->selectedTransaction = AssetBorrowTransaction::findOrFail($transactionId);
         $this->approveRemarks = '';
+        $this->validityDate = now()->addDays(30)->format('Y-m-d'); 
         $this->showApproveModal = true;
     }
 
@@ -88,6 +90,11 @@ class ApproveBorrowerRequests extends Component
     {
         $this->validate([
             'approveRemarks' => 'nullable|string|max:500',
+            'validityDate' => 'required|date|after:today',
+        ], [
+            'validityDate.required' => 'Please provide a validity date.',
+            'validityDate.date' => 'The validity date must be a valid date.',
+            'validityDate.after' => 'The validity date must be a future date.'
         ]);
 
         try {
@@ -121,12 +128,10 @@ class ApproveBorrowerRequests extends Component
                             "Asset {$asset->name} is in {$asset->condition->condition_name} condition and cannot be borrowed."
                         );
                     }
-                    
                 }
 
                 foreach ($transaction->borrowItems as $item) {
                     $asset = $assets[$item->asset_id];
-                    
                     $asset->condition_id = $borrowedCondition->id;
                     $asset->save();
                 }
@@ -137,11 +142,13 @@ class ApproveBorrowerRequests extends Component
                     'approved_by_department_id' => $user->department_id,
                     'borrowed_at' => now(),
                     'approved_at' => now(),
+                    'validity_date' => $this->validityDate,
                     'remarks' => $this->approveRemarks
                 ]);
 
                 $borrowData = $transaction->load('borrowItems.asset')->toArray();
                 $borrowData['remarks_from_admin'] = $this->approveRemarks;
+                $borrowData['validity_date'] = $this->validityDate;
 
                 UserHistory::create([
                     'user_id' => $transaction->user_id,
@@ -157,7 +164,8 @@ class ApproveBorrowerRequests extends Component
             $this->reset([
                 'showApproveModal', 
                 'selectedTransaction', 
-                'approveRemarks'
+                'approveRemarks',
+                'validityDate'
             ]);
 
             $this->successMessage = "Borrow request approved successfully!";
@@ -199,7 +207,6 @@ class ApproveBorrowerRequests extends Component
             }
         }
     }
-
 
     public function denyRequest()
     {
@@ -245,9 +252,9 @@ class ApproveBorrowerRequests extends Component
             ]);       
             
         } catch (\Exception $e) {
-                DB::rollBack();
-                $this->errorMessage = "Failed to approve request: " . $e->getMessage();
-                Log::error("Approve error: " . $e->getMessage());
+            DB::rollBack();
+            $this->errorMessage = "Failed to deny request: " . $e->getMessage();
+            Log::error("Deny error: " . $e->getMessage());
         }
     }
     
@@ -256,7 +263,8 @@ class ApproveBorrowerRequests extends Component
         $pdf = Pdf::loadView('pdf.borrow-approval', [
             'transaction' => $transaction,
             'approver' => Auth::user(),
-            'approvalDate' => now()->format('M d, Y H:i')
+            'approvalDate' => now()->format('M d, Y H:i'),
+            'validityDate' => $transaction->validity_date ? \Carbon\Carbon::parse($transaction->validity_date)->format('M d, Y') : 'N/A'
         ]);
         
         return $pdf;
@@ -275,8 +283,17 @@ class ApproveBorrowerRequests extends Component
                 "Your Borrow Request Has Been Approved: {$transaction->borrow_code}",
                 ['emails.borrow-approval', [
                     'borrowCode' => $transaction->borrow_code,
+                    'userName' => $borrower->name,
                     'approvalDate' => now()->format('M d, Y H:i'),
-                    'remarks' => $this->approveRemarks
+                    'validityDate' => $transaction->validity_date ? \Carbon\Carbon::parse($transaction->validity_date)->format('M d, Y') : 'N/A',
+                    'remarks' => $this->approveRemarks,
+                    'borrowedAssets' => $transaction->borrowItems->map(function ($item) {
+                        return [
+                            'name' => $item->asset->name ?? 'N/A',
+                            'code' => $item->asset->asset_code ?? 'N/A',
+                            'quantity' => $item->quantity
+                        ];
+                    })->toArray()
                 ]],
                 [],
                 $pdf->output(),

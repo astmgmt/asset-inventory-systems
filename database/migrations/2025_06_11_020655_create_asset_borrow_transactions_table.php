@@ -43,6 +43,7 @@ return new class extends Migration
             ])->default('PendingBorrowApproval');
             $table->timestamp('borrowed_at')->nullable();
             $table->timestamp('approved_at')->nullable();
+            $table->date('validity_date')->nullable();
             $table->text('remarks')->nullable();
             $table->timestamp('return_requested_at')->nullable();
             $table->text('return_remarks')->nullable();

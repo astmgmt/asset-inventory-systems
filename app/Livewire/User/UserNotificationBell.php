@@ -12,6 +12,7 @@ class UserNotificationBell extends Component
 {
     public $userHistoryNotifications = [];
     public $emailNotifications = [];
+    public $returnReminderNotifications = [];
     public $count = 0;
     public $isMarkingRead = false;
     public $userEmail;
@@ -38,7 +39,7 @@ class UserNotificationBell extends Component
             ->get()
             ->map(function ($item) {
                 $notification = $item->toArray();
-                $notification['type'] = 'history';  
+                $notification['type'] = 'history';
                 return $notification;
             })
             ->toArray();
@@ -55,14 +56,29 @@ class UserNotificationBell extends Component
             })
             ->toArray();
 
-        $this->count = count($this->userHistoryNotifications) + count($this->emailNotifications);
-    }
+        $this->returnReminderNotifications = Auth::user()->notifications()
+            ->whereHas('type', function ($query) {
+                $query->where('type_name', 'asset_return_reminder');
+            })
+            ->wherePivot('is_read', false)
+            ->get()
+            ->map(function ($notification) {
+                return [
+                    'id' => $notification->id,
+                    'type' => 'return_reminder',
+                    'message' => $notification->message,
+                    'created_at' => $notification->created_at
+                ];
+            })
+            ->toArray();
 
+        $this->count = count($this->userHistoryNotifications) + count($this->emailNotifications) + count($this->returnReminderNotifications);
+    }
 
     public function markAsRead($id, $type = 'history')
     {
         $this->isMarkingRead = true;
-        
+
         if ($type === 'history') {
             $notification = UserHistory::find($id);
             if ($notification && $notification->user_id == Auth::id()) {
@@ -71,7 +87,7 @@ class UserNotificationBell extends Component
         } else {
             Auth::user()->notifications()->updateExistingPivot($id, ['is_read' => true]);
         }
-        
+
         $this->refreshNotifications();
         $this->isMarkingRead = false;
         return $id;
@@ -80,13 +96,15 @@ class UserNotificationBell extends Component
     public function markAllAsRead()
     {
         $this->isMarkingRead = true;
-        
+
         UserHistory::where('user_id', Auth::id())
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
-            
-        Auth::user()->unreadUserEmailNotifications()->update(['user_notifications.is_read' => true]);
-            
+
+        Auth::user()->notifications()
+            ->wherePivot('is_read', false)
+            ->update(['user_notifications.is_read' => true]);
+
         $this->refreshNotifications();
         $this->isMarkingRead = false;
     }
@@ -94,14 +112,14 @@ class UserNotificationBell extends Component
     public function getRoute($notification)
     {
         if (!isset($notification['type'])) {
-            return '#';  
+            return '#';
         }
 
-        if ($notification['type'] === 'email') {
+        if ($notification['type'] === 'email' || $notification['type'] === 'return_reminder') {
             return $this->getEmailProviderUrl($this->userEmail);
         }
-        
-        switch($notification['status']) {
+
+        switch ($notification['status']) {
             case 'Borrow Approved':
             case 'Return Denied':
                 return route('user.return.transactions');
@@ -112,12 +130,12 @@ class UserNotificationBell extends Component
                 return '#';
         }
     }
-    
+
     public function getEmailProviderUrl($email)
     {
         $domain = substr(strrchr($email, "@"), 1);
-        
-        return match($domain) {
+
+        return match ($domain) {
             'gmail.com' => 'https://mail.google.com',
             'yahoo.com' => 'https://mail.yahoo.com',
             'outlook.com', 'hotmail.com' => 'https://outlook.live.com',

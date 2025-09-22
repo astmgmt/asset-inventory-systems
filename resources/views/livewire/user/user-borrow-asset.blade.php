@@ -168,7 +168,7 @@
                                                     class="form-input w-20 text-center"                                                 
                                                 >
                                             </td>
-                                            <td data-label="Purpose" class="text-center align-top" style="min-height: 100px; padding-bottom: 40px;">
+                                            <td data-label="Purpose" class="text-center">
                                                 <div class="relative">
                                                     <input 
                                                         type="text" 
@@ -177,7 +177,7 @@
                                                         class="form-input w-full"
                                                     />
                                                     @if($showPurposeDropdown[$asset['id']] ?? false)
-                                                        <div class="absolute z-20 w-full bg-white border border-gray-300 text-gray-700 rounded-md shadow-lg mt-1 max-h-60 overflow-auto">
+                                                        <div class="absolute z-10 w-full bg-white border border-gray-300 text-gray-700 rounded-md shadow-lg mt-1 max-h-60 overflow-auto">
                                                             @foreach($purposeSuggestions as $purpose)
                                                                 @if(str_contains(strtolower($purpose), strtolower($purposeSearch[$asset['id']] ?? '')))
                                                                     <div 

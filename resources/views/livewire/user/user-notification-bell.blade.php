@@ -30,6 +30,33 @@
         x-cloak
         wire:loading.class="opacity-50"
     >
+        <!-- Return Reminder Notifications -->
+        @foreach($returnReminderNotifications as $notification)
+            <a 
+                href="{{ $this->getRoute($notification) }}" 
+                target="_blank"
+                x-on:click.prevent="
+                    open = false;
+                    $wire.markAsRead('{{ $notification['id'] }}', 'return_reminder').then(() => {
+                        window.open('{{ $this->getEmailProviderUrl($userEmail) }}', '_blank');
+                    });
+                "
+                class="block px-4 py-3 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700"
+            >
+                <div class="flex justify-between">
+                    <span class="font-semibold">
+                        Asset Return Reminder
+                    </span>
+                    <span class="text-xs text-gray-500">
+                        {{ \Carbon\Carbon::parse($notification['created_at'])->diffForHumans() }}
+                    </span>
+                </div>
+                <p class="text-sm mt-1 truncate">
+                    {{ $notification['message'] }}
+                </p>
+            </a>
+        @endforeach
+
         <!-- Email Notifications -->
         @foreach($emailNotifications as $notification)
             <a 
@@ -56,7 +83,7 @@
                 </p>
             </a>
         @endforeach
-        
+
         <!-- User History Notifications -->
         @foreach($userHistoryNotifications as $notification)
             <a 
