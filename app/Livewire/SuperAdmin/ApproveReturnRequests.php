@@ -26,12 +26,18 @@ class ApproveReturnRequests extends Component
     public $showApproveModal = false;
     public $showRejectModal = false;
     public $showRejectConfirmModal = false;
-    public $approveRemarks = '';
-    public $rejectRemarks = '';
     public $successMessage = '';
     public $errorMessage = '';
     public $approveBorrowItems = [];
     public $rejectBorrowItems = [];
+    public $selectedApproveItems = [];
+    public $selectAllApprove = true;
+    public $selectedRejectItems = [];
+    public $selectAllReject = true;
+    public $approveItemRemarks = [];
+    public $rejectItemRemarks = [];
+    public $approveRemarks = ''; // General admin remarks for approval
+    public $rejectRemarks = ''; // General admin remarks for rejection
 
     public function render()
     {
@@ -59,6 +65,10 @@ class ApproveReturnRequests extends Component
             return $borrowItem->returnItems->contains('approval_status', 'Pending');
         })->values();
 
+        $this->selectedApproveItems = $this->approveBorrowItems->pluck('id')->toArray();
+        $this->approveItemRemarks = [];
+        $this->approveRemarks = ''; // Reset general remarks
+        $this->selectAllApprove = true;
         $this->showApproveModal = true;
     }
 
@@ -71,13 +81,47 @@ class ApproveReturnRequests extends Component
             return $item->returnItems->contains('approval_status', 'Pending');
         })->values();
 
+        $this->selectedRejectItems = $this->rejectBorrowItems->pluck('id')->toArray();
+        $this->rejectItemRemarks = [];
+        $this->rejectRemarks = ''; // Reset general remarks
+        $this->selectAllReject = true;
         $this->showRejectModal = true;
+    }
+
+    public function updatedSelectAllApprove($value)
+    {
+        $this->selectedApproveItems = $value
+            ? $this->approveBorrowItems->pluck('id')->toArray()
+            : [];
+    }
+
+    public function updatedSelectAllReject($value)
+    {
+        $this->selectedRejectItems = $value
+            ? $this->rejectBorrowItems->pluck('id')->toArray()
+            : [];
+    }
+
+    public function updatedSelectedApproveItems()
+    {
+        $this->selectAllApprove = count($this->selectedApproveItems) === 
+                                 $this->approveBorrowItems->count();
+    }
+
+    public function updatedSelectedRejectItems()
+    {
+        $this->selectAllReject = count($this->selectedRejectItems) === 
+                                $this->rejectBorrowItems->count();
     }
 
     public function openRejectConfirmModal()
     {
         $this->validate([
-            'rejectRemarks' => 'required|string|max:500',
+            'selectedRejectItems' => 'required|array|min:1',
+            'rejectItemRemarks.*' => 'nullable|string|max:500',
+            'rejectRemarks' => 'nullable|string|max:1000',
+        ], [
+            'selectedRejectItems.required' => 'Please select at least one asset to reject.'
         ]);
         
         $this->showRejectConfirmModal = true;
@@ -86,7 +130,11 @@ class ApproveReturnRequests extends Component
     public function approveReturn()
     {
         $this->validate([
-            'approveRemarks' => 'nullable|string|max:500',
+            'selectedApproveItems' => 'required|array|min:1',
+            'approveItemRemarks.*' => 'nullable|string|max:500',
+            'approveRemarks' => 'nullable|string|max:1000',
+        ], [
+            'selectedApproveItems.required' => 'Please select at least one asset to approve.'
         ]);
 
         $pendingReturnItems = null;
@@ -107,7 +155,8 @@ class ApproveReturnRequests extends Component
 
                 $pendingReturnItems = AssetReturnItem::with('borrowItem.asset')
                     ->whereHas('borrowItem', function ($query) use ($transaction) {
-                        $query->where('borrow_transaction_id', $transaction->id);
+                        $query->where('borrow_transaction_id', $transaction->id)
+                              ->whereIn('id', $this->selectedApproveItems);
                     })
                     ->where('approval_status', 'Pending')
                     ->get();
@@ -117,11 +166,15 @@ class ApproveReturnRequests extends Component
                 }
 
                 foreach ($pendingReturnItems as $returnItem) {
+                    $borrowItemId = $returnItem->borrowItem->id;
+                    $remarks = $this->approveItemRemarks[$borrowItemId] ?? null;
+                    
                     $returnItem->update([
                         'return_code' => $returnCode,
                         'approval_status' => 'Approved',
                         'approved_at' => now(),
                         'approved_by_user_id' => Auth::id(),
+                        'remarks' => $remarks
                     ]);
                 }
 
@@ -145,7 +198,6 @@ class ApproveReturnRequests extends Component
                 $transaction->update([
                     'status' => $allItemsReturned ? 'Returned' : 'PartiallyReturned',
                     'returned_at' => $allItemsReturned ? now() : null,
-                    'remarks' => $this->approveRemarks,
                 ]);
 
                 $returnItemsData = $pendingReturnItems->map(function ($returnItem) {
@@ -158,7 +210,7 @@ class ApproveReturnRequests extends Component
                             'created_at' => $borrowItem->created_at,
                         ],
                         'status' => 'Returned',
-                        'created_at' => now()
+                        'remarks' => $returnItem->remarks,
                     ];
                 })->toArray();
 
@@ -167,7 +219,7 @@ class ApproveReturnRequests extends Component
                     'return_received_by' => $returnReceivedBy,
                     'approved_by' => $borrowApprovedBy,
                     'return_date' => now()->format('Y-m-d H:i:s'),
-                    'remarks_from_admin' => $this->approveRemarks
+                    'remarks_from_admin' => $this->approveRemarks, // Add general admin remarks
                 ];
 
                 UserHistory::create([
@@ -183,46 +235,44 @@ class ApproveReturnRequests extends Component
                     ->where('status', 'Borrow Approved')
                     ->whereNull('return_code')
                     ->update(['return_code' => 'HIDDEN-'.$returnCode]);
-
             });
 
             $this->sendReturnApprovalEmail($transaction, $returnCode);
 
             $this->successMessage = "Return approved successfully!";
-            $this->reset(['showApproveModal', 'selectedTransaction', 'approveRemarks', 'approveBorrowItems']);
+            $this->reset(['showApproveModal', 'selectedTransaction', 'approveBorrowItems', 'selectedApproveItems', 'selectAllApprove', 'approveItemRemarks', 'approveRemarks']);
         } catch (\Exception $e) {
             $this->errorMessage = "Error approving return: " . $e->getMessage();
             Log::error("Approve return error: " . $e->getMessage());
         }
     }
 
-    
     public function rejectReturn()
     {
         try {
             DB::transaction(function () {
                 $transaction = $this->selectedTransaction;
-                $rejectRemarks = $this->rejectRemarks;
 
                 $returnItemIds = [];
                 foreach ($this->rejectBorrowItems as $borrowItem) {
-                    foreach ($borrowItem->returnItems as $returnItem) {
-                        if ($returnItem->approval_status === 'Pending') {
-                            $returnItemIds[] = $returnItem->id;
+                    if (in_array($borrowItem->id, $this->selectedRejectItems)) {
+                        foreach ($borrowItem->returnItems as $returnItem) {
+                            if ($returnItem->approval_status === 'Pending') {
+                                $returnItemIds[] = $returnItem->id;
+                                $remarks = $this->rejectItemRemarks[$borrowItem->id] ?? null;
+                                
+                                $returnItem->update([
+                                    'approval_status' => 'Rejected',
+                                    'approved_at' => now(),
+                                    'approved_by_user_id' => Auth::id(),
+                                    'remarks' => $remarks,
+                                ]);
+                            }
                         }
                     }
                 }
 
-                if (!empty($returnItemIds)) {
-                    AssetReturnItem::whereIn('id', $returnItemIds)->update([
-                        'approval_status' => 'Rejected',
-                        'approved_at' => now(),
-                        'approved_by_user_id' => Auth::id(),
-                        'remarks' => $rejectRemarks,
-                    ]);
-                }
-
-                $borrowItemIds = collect($this->rejectBorrowItems)->pluck('id')->toArray();
+                $borrowItemIds = collect($this->selectedRejectItems)->toArray();
 
                 if (!empty($borrowItemIds)) {
                     AssetBorrowItem::whereIn('id', $borrowItemIds)->update([
@@ -231,7 +281,6 @@ class ApproveReturnRequests extends Component
                 }
 
                 $transaction->update([
-                    'return_remarks' => $rejectRemarks, 
                     'status' => 'ReturnRejected',
                 ]);
 
@@ -241,27 +290,36 @@ class ApproveReturnRequests extends Component
                     'return_code' => $this->generateReturnCode(),
                     'status' => 'Return Denied',
                     'return_data' => [
-                        'remarks' => $rejectRemarks,
                         'rejected_by' => Auth::user()->name,
-                        'rejected_at' => now()->format('Y-m-d H:i:s')
+                        'rejected_at' => now()->format('Y-m-d H:i:s'),
+                        'remarks_from_admin' => $this->rejectRemarks, // Add general admin remarks
+                        'return_items' => $this->rejectBorrowItems->map(function ($item) {
+                            return [
+                                'asset' => $item->asset->toArray(),
+                                'quantity' => $item->quantity,
+                                'remarks' => $this->rejectItemRemarks[$item->id] ?? null,
+                            ];
+                        })->toArray(),
                     ],
                     'action_date' => now()
                 ]);
             });
 
-            $this->sendReturnRejectionEmail($this->selectedTransaction->id, $this->rejectRemarks);
+            $this->sendReturnRejectionEmail($this->selectedTransaction->id);
 
             $this->successMessage = "Return request rejected successfully!";
             $this->reset([
                 'showRejectModal', 
                 'showRejectConfirmModal',
                 'selectedTransaction', 
-                'rejectRemarks', 
-                'rejectBorrowItems'
+                'rejectBorrowItems',
+                'selectedRejectItems',
+                'selectAllReject',
+                'rejectItemRemarks',
+                'rejectRemarks'
             ]);
             
             $this->dispatch('return-rejected')->self();
-
         } catch (\Exception $e) {
             Log::error("Reject return error: " . $e->getMessage());
             $this->errorMessage = "Error rejecting return: " . $e->getMessage();
@@ -285,8 +343,6 @@ class ApproveReturnRequests extends Component
         return sprintf("RT-%s-%08d", $date, $number);
     }
 
-
-    
     private function generateReturnApprovalPDF($transaction, $returnCode)
     {
         $pdf = Pdf::loadView('pdf.return-approval', [
@@ -308,15 +364,18 @@ class ApproveReturnRequests extends Component
             
             $returnItems = [];
             foreach ($transaction->borrowItems as $borrowItem) {
-                foreach ($borrowItem->returnItems as $returnItem) {
-                    if ($returnItem->approval_status === 'Approved') {
-                        $returnItems[] = [
-                            'asset_code' => $borrowItem->asset->asset_code,
-                            'asset_name' => $borrowItem->asset->asset_name,
-                            'model_number' => $borrowItem->asset->model_number,
-                            'serial_number' => $borrowItem->asset->serial_number,
-                            'quantity' => $borrowItem->quantity,                            
-                        ];
+                if (in_array($borrowItem->id, $this->selectedApproveItems)) {
+                    foreach ($borrowItem->returnItems as $returnItem) {
+                        if ($returnItem->approval_status === 'Approved') {
+                            $returnItems[] = [
+                                'asset_code' => $borrowItem->asset->asset_code,
+                                'asset_name' => $borrowItem->asset->asset_name,
+                                'model_number' => $borrowItem->asset->model_number,
+                                'serial_number' => $borrowItem->asset->serial_number,
+                                'quantity' => $borrowItem->quantity,
+                                'remarks' => $this->approveItemRemarks[$borrowItem->id] ?? null,
+                            ];
+                        }
                     }
                 }
             }
@@ -327,7 +386,8 @@ class ApproveReturnRequests extends Component
                     'returnCode' => $returnCode,
                     'approverName' => $approverName,
                     'approvalDate' => now()->format('M d, Y H:i'),
-                    'returnItems' => $returnItems
+                    'returnItems' => $returnItems,
+                    'remarks_from_admin' => $this->approveRemarks, // Include general remarks
                 ]
             ];
             
@@ -345,7 +405,7 @@ class ApproveReturnRequests extends Component
         }
     }
 
-    private function sendReturnRejectionEmail($transactionId, $remarks)
+    private function sendReturnRejectionEmail($transactionId)
     {
         try {
             $emailService = new SendEmail();
@@ -362,7 +422,7 @@ class ApproveReturnRequests extends Component
             
             $assetDetails = [];
             foreach ($transaction->borrowItems as $borrowItem) {
-                if ($borrowItem->returnItems->isNotEmpty()) {
+                if (in_array($borrowItem->id, $this->selectedRejectItems) && $borrowItem->returnItems->isNotEmpty()) {
                     $assetDetails[] = [
                         'asset_code' => $borrowItem->asset->asset_code,
                         'asset_name' => $borrowItem->asset->name, 
@@ -370,6 +430,7 @@ class ApproveReturnRequests extends Component
                         'serial_number' => $borrowItem->asset->serial_number,
                         'quantity' => $borrowItem->quantity,
                         'purpose' => $borrowItem->purpose,
+                        'remarks' => $this->rejectItemRemarks[$borrowItem->id] ?? null,
                     ];
                 }
             }
@@ -379,8 +440,8 @@ class ApproveReturnRequests extends Component
                 [
                     'returnCode' => $transaction->borrow_code,
                     'denialDate' => now()->format('M d, Y H:i'),
-                    'remarks' => $remarks,
                     'assetDetails' => $assetDetails,
+                    'remarks_from_admin' => $this->rejectRemarks, // Include general remarks
                 ]
             ];
 

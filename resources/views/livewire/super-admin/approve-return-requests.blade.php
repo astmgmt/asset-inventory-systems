@@ -64,7 +64,6 @@
                             <td data-label="Department" class="text-center">
                                 {{ $transaction->user->department->name ?? 'N/A' }}
                             </td>
-
                             <td data-label="Assets" class="text-center">
                                 {{
                                     $transaction->borrowItems->filter(function ($item) {
@@ -72,7 +71,6 @@
                                     })->count()
                                 }}
                             </td>
-
                             <td data-label="Requested At" class="text-center">
                                 {{ $transaction->return_requested_at ? $transaction->return_requested_at->format('M d, Y H:i') : 'N/A' }}
                             </td>
@@ -84,7 +82,6 @@
                                     >
                                         <i class="fas fa-check mr-1"></i> Details
                                     </button>
-
                                     <button 
                                         wire:click="openRejectModal({{ $transaction->id }})"
                                         class="inline-flex items-center bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-150 ease-in-out mb-1"
@@ -101,7 +98,6 @@
                     @endforelse
                 </tbody>
             </table>
-            
             <!-- Pagination -->
             <div class="mt-4 pagination-container">
                 {{ $transactions->links() }}
@@ -116,7 +112,6 @@
                         <h2 class="modal-title">Approve Return: {{ $selectedTransaction->borrow_code }}</h2>
                         <button wire:click="$set('showApproveModal', false)" class="modal-close">&times;</button>
                     </div>
-                    
                     <div class="modal-body">
                         <div class="bg-green-50 border-l-4 border-green-500 p-3 sm:p-4 rounded-md shadow-sm mb-4">
                             <div class="flex items-start">
@@ -127,41 +122,77 @@
                                 </div>
                                 <div class="ml-3 text-sm text-green-800 leading-tight">
                                     Borrow request is ready for approval.
-                                    <strong class="block font-medium mt-0.5">Please confirm the borrower's details and asset list below.</strong>
+                                    <strong class="block font-medium mt-0.5">Please select assets to approve, add per-asset remarks, and provide general remarks below.</strong>
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Borrower Info (Inline & Compact) -->
+                        <!-- Borrower Info -->
                         <div class="mb-3 text-md leading-tight">
                             <span class="font-medium">Borrower:</span>
                             <span class="font-semibold text-green-600">{{ $selectedTransaction->user->name }}</span>
                         </div>
-
                         <!-- Asset Table -->
                         <div class="overflow-x-auto rounded-md border border-gray-200 shadow-sm mb-4">
                             <table class="min-w-full text-sm text-left text-gray-700">
                                 <thead class="bg-gray-100 text-xs uppercase text-gray-600">
                                     <tr>
+                                        <th class="w-10 px-4 py-2">
+                                            <input type="checkbox" 
+                                                wire:model.live="selectAllApprove"
+                                                class="form-checkbox h-4 w-4 text-blue-600"
+                                            >
+                                        </th>
                                         <th class="px-4 py-2 text-center">Asset Code</th>
                                         <th class="px-4 py-2 text-center">Brand</th>
                                         <th class="px-4 py-2 text-center">Model</th>
                                         <th class="px-4 py-2 text-center">Quantity</th>
+                                        <th class="px-4 py-2 text-center">Remarks</th>
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white">
                                     @foreach($approveBorrowItems as $item)
                                         <tr class="border-t text-center">
+                                            <td class="px-4 py-2">
+                                                <input type="checkbox" 
+                                                    wire:model.live="selectedApproveItems"
+                                                    value="{{ $item->id }}"
+                                                    class="form-checkbox h-4 w-4 text-blue-600"
+                                                >
+                                            </td>
                                             <td class="px-4 py-2">{{ $item->asset->asset_code }}</td>
                                             <td class="px-4 py-2">{{ $item->asset->name }}</td>
                                             <td class="px-4 py-2">{{ $item->asset->model_number }}</td>
-                                            <td class="px-4 py-2 text-center">{{ $item->quantity }}</td>
+                                            <td class="px-4 py-2">{{ $item->quantity }}</td>
+                                            <td class="px-4 py-2">
+                                                <textarea 
+                                                    wire:model="approveItemRemarks.{{ $item->id }}"
+                                                    rows="2"
+                                                    class="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 text-sm resize-none"
+                                                    placeholder="Add remarks for this asset..."
+                                                ></textarea>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-
+                        @error('selectedApproveItems') 
+                            <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
+                        @enderror
+                        <!-- General Admin Remarks -->
+                        <div class="mb-4">
+                            <label for="approveRemarks" class="block text-sm font-medium text-gray-700 mb-1">General Admin Remarks</label>
+                            <textarea 
+                                wire:model="approveRemarks"
+                                id="approveRemarks"
+                                rows="4"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 text-sm"
+                                placeholder="Add general remarks for this return approval..."
+                            ></textarea>
+                            @error('approveRemarks') 
+                                <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
+                            @enderror
+                        </div>
                         @php
                             $returnRemarks = collect();
                             foreach ($selectedTransaction->borrowItems as $borrowItem) {
@@ -173,7 +204,6 @@
                             }
                             $uniqueRemarks = $returnRemarks->unique();
                         @endphp
-                        
                         @if($uniqueRemarks->isNotEmpty())
                             <div class="mb-4 p-3 bg-green-50 border border-green-200 rounded-md">
                                 <h3 class="font-semibold text-[14px] text-green-600 mb-1">User Remarks / Message:</h3>
@@ -186,23 +216,7 @@
                                 <p class="text-gray-500 italic">No remarks provided by the borrower for this return</p>
                             </div>
                         @endif
-
-                        <!-- Remarks Section -->
-                        <div class="mt-4 text-left">
-                            <label for="approve-remarks" class="block text-xs font-medium mb-1">
-                                Admin Remarks <span class="text-gray-400">(Optional)</span>
-                            </label>
-                            <textarea 
-                                id="approve-remarks" 
-                                wire:model="approveRemarks" 
-                                rows="3" 
-                                name="approveRemarks"
-                                class="w-full px-2 py-1.5 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-green-500 focus:border-green-500 text-sm leading-tight resize-none"
-                                placeholder="Add any remarks for the borrower..."
-                            ></textarea>
-                        </div>
                     </div>
-                    
                     <div class="modal-footer flex justify-end space-x-3 mt-4">
                         <button 
                             wire:click="$set('showApproveModal', false)" 
@@ -210,12 +224,12 @@
                         >
                             Cancel
                         </button>
-                        
                         <button 
                             wire:click="approveReturn" 
                             wire:loading.attr="disabled"
                             wire:loading.class="opacity-50 cursor-not-allowed"
-                            class="inline-flex items-center bg-green-600 hover:bg-green-700 text-white font-medium py-1.5 px-4 rounded text-sm transition duration-150 ease-in-out"
+                            class="inline-flex items-center bg-green-600 hover:bg-green-700 text-white font-medium py-1.5 px-4 rounded text-sm transition duration-150 ease-in-out {{ empty($selectedApproveItems) ? 'opacity-50 cursor-not-allowed' : '' }}"
+                            @if(empty($selectedApproveItems)) disabled @endif
                         >
                             <span wire:loading.class.add="hidden">
                                 <i class="fas fa-check mr-2"></i> Approve Return
@@ -228,7 +242,6 @@
                 </div>
             </div>
         @endif
-
         <!-- Reject Modal -->
         @if($showRejectModal && $selectedTransaction)
             <div class="modal-backdrop" style="z-index: 1001;" x-data="{ show: @entangle('showRejectModal') }" x-show="show">
@@ -237,7 +250,6 @@
                         <h2 class="modal-title">Reject Return: {{ $selectedTransaction->borrow_code }}</h2>
                         <button wire:click="$set('showRejectModal', false)" class="modal-close">&times;</button>
                     </div>
-                    
                     <div class="modal-body">
                         <div class="bg-red-50 border-l-4 border-red-500 p-3 sm:p-4 rounded-md shadow-sm mb-4">
                             <div class="flex items-start">
@@ -247,62 +259,77 @@
                                     </svg>
                                 </div>
                                 <div class="ml-3 text-sm text-red-800 leading-tight">
-                                    Rejecting this return request will notify the borrower and cancel the transaction.
-                                    <strong class="block font-medium mt-0.5">Please review the items and provide a reason below.</strong>
+                                    Rejecting these return requests will notify the borrower and cancel the transaction.
+                                    <strong class="block font-medium mt-0.5">Please select assets to reject, provide per-asset remarks, and add general remarks below.</strong>
                                 </div>
                             </div>
                         </div>
-
                         <div class="mb-3 text-sm leading-tight">
                             <span class="font-medium">Borrower:</span>
                             <span class="font-medium text-red-600">{{ $selectedTransaction->user->name }}</span>
                         </div>
-
                         <div class="overflow-x-auto rounded-md border border-gray-200 shadow-sm mb-4">
                             <table class="min-w-full text-sm text-left text-gray-700">
                                 <thead class="bg-gray-100 text-xs uppercase text-gray-600">
                                     <tr>
+                                        <th class="w-10 px-4 py-2">
+                                            <input type="checkbox" 
+                                                wire:model.live="selectAllReject"
+                                                class="form-checkbox h-4 w-4 text-blue-600"
+                                            >
+                                        </th>
                                         <th class="px-4 py-2 text-center">Asset Code</th>
                                         <th class="px-4 py-2 text-center">Brand</th>
                                         <th class="px-4 py-2 text-center">Model</th>
                                         <th class="px-4 py-2 text-center">Quantity</th>
+                                        <th class="px-4 py-2 text-center">Remarks</th>
                                     </tr>
                                 </thead>
                                 <tbody class="bg-white">
                                     @foreach($rejectBorrowItems as $item)
                                         <tr class="border-t">
+                                            <td class="px-4 py-2 text-center">
+                                                <input type="checkbox" 
+                                                    wire:model.live="selectedRejectItems"
+                                                    value="{{ $item->id }}"
+                                                    class="form-checkbox h-4 w-4 text-blue-600"
+                                                >
+                                            </td>
                                             <td class="px-4 py-2 text-center">{{ $item->asset->asset_code }}</td>
                                             <td class="px-4 py-2 text-center">{{ $item->asset->name }}</td>
                                             <td class="px-4 py-2 text-center">{{ $item->asset->model_number }}</td>
                                             <td class="px-4 py-2 text-center">{{ $item->quantity }}</td>
+                                            <td class="px-4 py-2">
+                                                <textarea 
+                                                    wire:model="rejectItemRemarks.{{ $item->id }}"
+                                                    rows="2"
+                                                    class="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm resize-none"
+                                                    placeholder="Add reason for rejection..."
+                                                ></textarea>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-
-                        <div class="mt-4 text-left">
-                            <label for="reject-remarks" class="block text-xs font-medium mb-1">
-                                Reason for Rejection <span class="text-red-500">(Required)</span>
-                            </label>
+                        @error('selectedRejectItems') 
+                            <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
+                        @enderror
+                        <!-- General Admin Remarks -->
+                        <div class="mb-4">
+                            <label for="rejectRemarks" class="block text-sm font-medium text-gray-700 mb-1">General Admin Remarks</label>
                             <textarea 
-                                id="reject-remarks" 
-                                wire:model="rejectRemarks" 
-                                rows="3" 
-                                name="rejectRemarks"
-                                required
-                                class="w-full px-2 py-1.5 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm leading-tight resize-none"
-                                placeholder="Explain why this return is being rejected..."
+                                wire:model="rejectRemarks"
+                                id="rejectRemarks"
+                                rows="4"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500 text-sm"
+                                placeholder="Add general remarks for this return rejection..."
                             ></textarea>
                             @error('rejectRemarks') 
                                 <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> 
                             @enderror
                         </div>
-
-
-
                     </div>
-                    
                     <div class="modal-footer flex justify-end space-x-3 mt-4">
                         <button 
                             wire:click="$set('showRejectModal', false)" 
@@ -310,19 +337,18 @@
                         >
                             Cancel
                         </button>
-
                         <button 
                             wire:click="openRejectConfirmModal" 
-                            class="inline-flex items-center bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-4 rounded text-sm transition duration-150 ease-in-out"
+                            wire:loading.attr="disabled"
+                            class="inline-flex items-center bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-4 rounded text-sm transition duration-150 ease-in-out {{ empty($selectedRejectItems) ? 'opacity-50 cursor-not-allowed' : '' }}"
+                            @if(empty($selectedRejectItems)) disabled @endif
                         >
                             <i class="fas fa-times mr-2"></i> Reject Return
                         </button>
                     </div>
-
                 </div>
             </div>
         @endif
-
         <!-- Reject Confirmation Modal -->
         @if($showRejectConfirmModal)
             <div class="modal-backdrop" style="z-index: 1002;" x-data="{ show: @entangle('showRejectConfirmModal') }" x-show="show">
@@ -331,15 +357,16 @@
                         <h2 class="modal-title">Confirm Rejection</h2>
                         <button wire:click="$set('showRejectConfirmModal', false)" class="modal-close">&times;</button>
                     </div>
-                    
                     <div class="modal-body">
                         <div class="text-center">
                             <i class="fas fa-exclamation-triangle text-yellow-500 text-4xl mb-4"></i>
-                            <h3 class="text-lg font-medium mb-2">Are you sure you want to reject this return?</h3>
-                            <p class="mb-4">This action cannot be undone. The assets will remain borrowed.</p>
+                            <h3 class="text-lg font-medium mb-2">Are you sure you want to reject the selected return items?</h3>
+                            <p class="mb-4">This action cannot be undone. The selected assets will remain borrowed.</p>
+                            <p class="text-sm text-blue-700 mt-1">
+                                Number of Assets: <strong class="font-medium">{{ count($selectedRejectItems) }}</strong>
+                            </p>
                         </div>
                     </div>
-                    
                     <div class="modal-footer flex justify-center space-x-4 mt-4">
                         <button 
                             wire:click="$set('showRejectConfirmModal', false)" 
@@ -347,7 +374,6 @@
                         >
                             Cancel
                         </button>
-
                         <button 
                             wire:click="rejectReturn" 
                             wire:loading.attr="disabled"
@@ -361,7 +387,6 @@
                                 <i class="fas fa-spinner fa-spin mr-2"></i> Processing...
                             </span>
                         </button>
-
                     </div>
                 </div>
             </div>
