@@ -23,6 +23,7 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
             'contact_number' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:255'],
+            'campus' => ['nullable', 'string', 'max:255'], 
             'profile_photo' => ['nullable', 'image', 'max:2048'],
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
@@ -35,6 +36,7 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $input['email'],
             'contact_number' => $input['contact_number'],
             'address' => $input['address'],
+            'campus' => $input['campus'], 
             'role_id' => $defaultRole->id,
             'password' => Hash::make($input['password']),
             'status' => 'Pending',

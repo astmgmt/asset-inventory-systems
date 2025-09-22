@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('contact_number')->nullable(); 
             $table->string('address')->nullable(); 
+            $table->string('campus')->nullable(); 
             $table->string('profile_photo_path', 2048)->nullable(); 
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
